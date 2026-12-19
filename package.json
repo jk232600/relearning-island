@@ -1,0 +1,12 @@
+{
+  "name": "relearning-island",
+  "version": "2.0.0",
+  "description": "复学光屿 - 休学复学大学生过渡支持平台（多用户联网版）",
+  "private": true,
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>复学光屿 · 休学复学大学生过渡支持平台</title>
+  <meta name="description" content="成长辅助与信息导航工具：记录成长、可视化情绪、陪伴复学规划、导航支持资源。不诊断、不咨询陪伴、不公开个人数据。">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/social.css">
+</head>
+<body>
+  <div id="app" v-cloak>
+    <!-- 移动端顶栏 -->
+    <header class="topbar">
+      <button class="menu-btn" @click="sidebarOpen = !sidebarOpen" aria-label="菜单">☰</button>
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <span class="brand-name">复学光屿</span>
+        <span class="brand-sub">RESTART ISLAND</span>
+      </div>
+      <div class="top-actions">
+        <span class="mode-chip" :title="backendOn?'已连接本地后端服务':'离线降级模式（本机存储）'">{{ backendOn ? '🖥️ 服务端' : '💾 本地' }}</span>
+        <button class="privacy-chip" @click="go('privacy')">🔒 默认私密</button>
+        <button v-if="currentUser" class="user-chip" @click="doLogout" title="点击退出登录">👤 {{ currentUser }} · 退出</button>
+        <button v-else class="user-chip login" @click="openAuth('login')">🔑 登录 / 注册</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- 侧边导航 -->
+      <aside class="sidebar" :class="{ open: sidebarOpen }">
+          <div class="side-user">
+          <div class="avatar">{{ currentUser ? currentUser.slice(0,1).toUpperCase() : '屿' }}</div>
+          <div>
+            <div class="side-user-name">{{ currentUser ? '你好，' + currentUser : '你好，同学' }}</div>
+            <div class="side-user-sub">{{ backendOn ? '联网 · ' + onlineStats.users + ' 位同伴' : (currentUser ? '本地模式 · 数据仅本机' : '登录后可保存个人数据') }}</div>
+          </div>
+        </div>
+        <nav class="nav">
+          <a v-for="m in menus" :key="m.key" href="#" class="nav-item"
+             :class="{ active: page===m.key }" @click.prevent="go(m.key)">
+            <span class="nav-ico">{{ m.icon }}</span>{{ m.name }}
+          </a>
+        </nav>
+        <div class="side-foot">
+          <div class="side-quote">“把挫折，变成看得见的进步。”</div>
+          <div class="side-bound">本平台为成长辅助工具<br>不诊断 · 不咨询 · 不公开数据</div>
+        </div>
+      </aside>
+      <div class="mask" v-if="sidebarOpen" @click="sidebarOpen=false"></div>
+
+      <!-- 主内容 -->
+      <main class="main">
+        <!-- 首页 / 今日光屿 -->
+        <section v-if="page==='home'" class="page">
+          <div class="hero">
+            <div class="hero-txt">
+              <div class="hero-tag">光屿 · 重启航线</div>
+              <h1>每一步，<br>都算数。</h1>
+              <p>这里是你的成长记录与复学陪伴空间。从休整到重启，把走过的路变成看得见的进步。</p>
+              <div class="hero-actions">
+                <button class="btn primary" @click="go('checkin')">开始今日打卡</button>
+                <button class="btn ghost" @click="go('route')">看看我的航线</button>
+              </div>
+            </div>
+            <div class="hero-art">
+              <div class="island">
+                <div class="sun"></div>
+                <div class="sea"></div>
+                <div class="lighthouse">🗼</div>
+                <div class="boat">⛵</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="today-card">
+            <div class="today-head">
+              <span class="today-title">✨ 今日积极提示</span>
+              <button class="link-btn" @click="tipIndex=(tipIndex+1)%tips.length">换一条 ↻</button>
+            </div>
+            <div class="tip-text">{{ tips[tipIndex] }}</div>
+          </div>
+
+          <div class="grid-3">
+            <div class="stat-card">
+              <div class="stat-num">{{ streak }}</div>
+              <div class="stat-label">连续打卡（天）</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num">{{ avgMood }}</div>
+              <div class="stat-label">近 7 天平均心情</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num">{{ doneTasks }}/{{ state.tasks.length }}</div>
+              <div class="stat-label">规划任务完成</div>
+            </div>
+          </div>
+
+          <!-- 复学心理调整 · 案例模拟（科普示意，非诊疗依据） -->
+          <div class="card sim-card">
+            <div class="card-head">
+              <h3>📈 复学心理调整 · 案例模拟</h3>
+              <span class="muted">统计示意 · 可调参数 · 非个体预测</span>
+            </div>
+            <div class="sim-bound">⚠️ 以下为脱敏合成的示意案例，曲线为科普性推演，不代表真实疗效或个体预测，也不构成诊疗依据。真实恢复因人而异，允许反复。</div>
+            <div class="sim-tabs">
+              <button v-for="c in cases" :key="c.id" class="sim-tab" :class="{on:selectedCaseId===c.id}"
+                      @click="selectCase(c.id)">{{ c.title }}</button>
+            </div>
+            <div class="sim-body">
+              <div class="sim-info">
+                <div class="sim-tags"><span class="tag" v-for="t in currentCase.tags" :key="t">{{ t }}</span></div>
+                <p class="sim-bg">{{ currentCase.bg }}</p>
+                <p class="sim-note">💡 {{ currentCase.note }}</p>
+                <div class="sim-sliders">
+                  <div class="sim-slider">
+                    <label>作息规律度 <b>{{ caseParams.routine }}%</b></label>
+                    <input type="range" min="0" max="100" step="5" v-model.number="caseParams.routine">
+                  </div>
+                  <div class="sim-slider">
+                    <label>运动频率 <b>{{ caseParams.exercise }}%</b></label>
+                    <input type="range" min="0" max="100" step="5" v-model.number="caseParams.exercise">
+                  </div>
+                  <div class="sim-slider">
+                    <label>社会联结 <b>{{ caseParams.social }}%</b></label>
+                    <input type="range" min="0" max="100" step="5" v-model.number="caseParams.social">
+                  </div>
+                  <button class="link-btn" @click="resetKnobs">恢复默认 ↻</button>
+                </div>
+                <div class="sim-summary">{{ caseData.summary }}</div>
+                <div class="muted sim-src">来源：{{ currentCase.src }}</div>
+              </div>
+              <div class="sim-chart-wrap">
+                <div ref="caseChart" class="chart sim-chart"></div>
+                <div class="sim-delta" :class="{neg:caseData.deltaMood<0}">
+                  心情趋势变化 <b>{{ caseData.deltaMood>=0?'+':'' }}{{ caseData.deltaMood }}</b>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>🌤️ 心情速记</h3><span class="muted">今天感觉怎么样？</span></div>
+            <div class="mood-quick">
+              <button v-for="(m,i) in moodFaces" :key="i" class="mood-face" @click="quickMood(m.score)"
+                      :title="m.label">{{ m.face }}<small>{{ m.label }}</small></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 我的阶段（五阶段模型） -->
+        <section v-if="page==='stage'" class="page">
+          <div class="page-head"><h2>🎯 我在哪个阶段</h2><p>复学不是一次性动作，而是崩溃—喘息—探索—摇摆—稳定的过程。选择当前阶段，看看属于你的支持。</p></div>
+          <div class="boundary-banner soft">五阶段为成长叙事框架，用于自我定位与内容适配，不是临床分期，不构成诊断或风险分级。你可以随时调整。</div>
+          <div class="stage-track">
+            <button v-for="(s,i) in STAGES" :key="s.key" class="stage-node"
+                    :class="{on:state.stage===s.key}" :style="{'--sc':s.color}" @click="setStage(s.key)">
+              <span class="stage-num">{{ i+1 }}</span>
+              <span class="stage-ico">{{ s.icon }}</span>
+              <b>{{ s.name }}</b>
+              <small>{{ s.desc }}</small>
+            </button>
+          </div>
+          <div class="card stage-detail" :style="{'--sc':currentStage.color}">
+            <div class="card-head"><h3>{{ currentStage.icon }} 当前阶段：{{ currentStage.name }}</h3><span class="muted">{{ currentStage.focus }}</span></div>
+            <div class="stage-grid">
+              <div class="stage-box"><h4>常见压力源</h4><p>{{ currentStage.pressure }}</p></div>
+              <div class="stage-box"><h4>此刻的需要</h4><p>{{ currentStage.need }}</p></div>
+            </div>
+            <div class="stage-tips">
+              <span class="tag" v-for="t in currentStage.tips" :key="t">💡 {{ t }}</span>
+            </div>
+            <div class="form-actions">
+              <button class="btn primary" @click="go('emergency')">去情绪急救包</button>
+              <button class="btn ghost" @click="go('circle')">找同好</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🧩 我的兴趣标签</h3><span class="muted">用于低压力兴趣匹配，可多选</span></div>
+            <div class="chips">
+              <button v-for="it in INTERESTS" :key="it" class="chip" :class="{on:state.interests.indexOf(it)>=0}"
+                      @click="toggleInterest(it)">{{ it }}</button>
+            </div>
+            <div class="form-row" style="margin-top:14px">
+              <label>广场昵称（可选，用于同好广场展示；不填则用用户名）</label>
+              <input v-model="state.nickname" @change="persist" maxlength="16" placeholder="例如：小舟">
+            </div>
+          </div>
+        </section>
+
+        <!-- 情绪急救包 -->
+        <section v-if="page==='emergency'" class="page">
+          <div class="page-head"><h2>🫧 情绪急救包</h2><p>情绪激动时的低风险自助工具，帮助先把身体和心绪安顿下来。</p></div>
+          <div class="boundary-banner soft">以下为心理科普性质的自助方法，非医疗手段，不替代专业帮助。若情绪持续困扰你，请联系学校心理中心或拨打援助热线。</div>
+          <div class="tool-grid">
+            <div class="tool-card" v-for="t in EMERGENCY_TOOLS" :key="t.id" @click="openTool(t)">
+              <div class="tool-ico">{{ t.icon }}</div>
+              <h3>{{ t.name }}</h3>
+              <p>{{ t.desc }}</p>
+              <div class="tool-foot"><span class="muted">约 {{ t.minute }} 分钟</span>
+                <span class="link-btn" v-if="state.emergencyDone.indexOf(t.id)>=0">已用过 ✓</span>
+                <span class="link-btn" v-else>开始练习 →</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🌳 还是想找人说说？</h3><span class="muted">匿名，不被评判</span></div>
+            <p class="muted">有时候，说出来本身就是一种缓解。树洞是匿名的，你可以放心倾诉。</p>
+            <button class="btn primary" @click="go('treehole')">去匿名树洞</button>
+          </div>
+        </section>
+
+        <!-- 急救工具弹窗（呼吸动画等） -->
+        <div class="modal" v-if="activeTool" @click.self="closeTool">
+          <div class="modal-box tool-modal">
+            <button class="modal-close" @click="closeTool">×</button>
+            <div class="tool-hero">{{ activeTool.icon }}</div>
+            <h2>{{ activeTool.name }}</h2>
+            <p class="muted">{{ activeTool.desc }}</p>
+            <div v-if="activeTool.id==='breath'" class="breath-stage" :class="{running:breathRunning}">
+              <div class="breath-circle"><span>{{ breathRunning ? breathPhase : '点击开始' }}</span></div>
+              <button class="btn primary" @click="toggleBreath">{{ breathRunning?'暂停':'开始呼吸练习' }}</button>
+            </div>
+            <ol class="tool-steps">
+              <li v-for="(s,i) in activeTool.steps" :key="i">{{ s }}</li>
+            </ol>
+            <div class="art-src">来源：{{ activeTool.src }}</div>
+          </div>
+        </div>
+
+        <!-- 成长记录与打卡 -->
+        <section v-if="page==='checkin'" class="page">
+          <div class="page-head"><h2>📝 成长记录</h2><p>多维打卡与文字日记，记录真实的每一天。</p></div>
+          <div class="card form-card">
+            <div class="card-head"><h3>今日打卡</h3><span class="muted">{{ today }}</span></div>
+            <div class="form-row">
+              <label>心情评分（1–5）</label>
+              <div class="range-wrap">
+                <input type="range" min="1" max="5" step="0.1" v-model.number="form.mood">
+                <span class="range-val">{{ form.mood }}</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>睡眠时长（小时）</label>
+              <div class="range-wrap">
+                <input type="range" min="4" max="10" step="0.1" v-model.number="form.sleep">
+                <span class="range-val">{{ form.sleep }}</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>精力评分（1–5）</label>
+              <div class="range-wrap">
+                <input type="range" min="1" max="5" step="0.1" v-model.number="form.energy">
+                <span class="range-val">{{ form.energy }}</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>社会活动</label>
+              <div class="chips">
+                <button v-for="(s,i) in ['无','轻度','适中','丰富']" :key="i"
+                        class="chip" :class="{on:form.social===i}" @click="form.social=i">{{ s }}</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>今日日记</label>
+              <textarea v-model="form.text" rows="4" placeholder="写下今天的感受、想法，或一件小事……（仅保存在本地）"></textarea>
+              <div class="tendency-line" v-if="form.text">
+                情感倾向参考：<span class="tag" :class="tendencyClass">{{ tendency.label }}</span>
+                <span class="muted">（仅供个人趋势回看）</span>
+              </div>
+            </div>
+            <div class="sub-form">
+              <div class="sub-head">🫧 社交压力维度（可选，用于生成压力曲线）</div>
+              <div class="form-row">
+                <label>社交场景</label>
+                <div class="chips">
+                  <button v-for="sc in SOCIAL_SCENES" :key="sc.key" class="chip"
+                          :class="{on:socialForm.scene===sc.key}" @click="socialForm.scene=sc.key">{{ sc.icon }} {{ sc.label }}</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>社交压力（1 轻松 – 5 很紧张）</label>
+                <div class="range-wrap"><input type="range" min="1" max="5" step="1" v-model.number="socialForm.stress"><span class="range-val">{{ socialForm.stress }}</span></div>
+              </div>
+              <div class="form-row">
+                <label>社交后的心情（1–5）</label>
+                <div class="range-wrap"><input type="range" min="1" max="5" step="0.5" v-model.number="socialForm.mood"><span class="range-val">{{ socialForm.mood }}</span></div>
+              </div>
+              <div class="form-row">
+                <label>这次社交的感受（可选）</label>
+                <input v-model="socialForm.note" placeholder="例如：有点紧张，但对方很友好">
+              </div>
+              <button class="btn ghost sm" @click="submitSocialLog">记录这次社交</button>
+              <span class="ok-hint" v-if="socialSaved">已记录 ✓</span>
+            </div>
+            <div class="form-actions">
+              <button class="btn primary" @click="submitCheckin">保存今日记录</button>
+              <span class="ok-hint" v-if="savedHint">已保存 ✓</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>近期记录</h3><span class="muted">共 {{ state.checkins.length }} 条（脱敏示例）</span></div>
+            <div class="record-list">
+              <div v-for="c in recentCheckins" :key="c.day" class="record-item">
+                <span class="record-day">D{{ c.day }}</span>
+                <span class="record-mood">心情 {{ c.mood }}</span>
+                <span class="record-text">{{ c.text }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 成长数据看板 -->
+        <section v-if="page==='dashboard'" class="page">
+          <div class="page-head"><h2>📊 成长数据看板</h2><p>用可视化看见情绪趋势与成长轨迹。</p></div>
+          <div class="grid-2">
+            <div class="card chart-card"><div class="card-head"><h3>情绪趋势</h3><span class="muted">近 {{ state.checkins.length }} 天</span></div><div ref="emotionChart" class="chart"></div></div>
+            <div class="card chart-card"><div class="card-head"><h3>作息与精力</h3><span class="muted">睡眠 / 精力</span></div><div ref="sleepChart" class="chart"></div></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head"><h3>🫧 社交压力变化</h3><span class="muted">社交后记录 · 找到自己的节奏</span></div>
+            <div ref="socialChart" class="chart"></div>
+            <div class="form-actions" style="margin-top:10px">
+              <button class="btn ghost sm" @click="go('checkin')">+ 记录一次社交感受</button>
+              <span class="muted" v-if="!state.socialLogs.length">还没有记录，去成长记录页添加"社交压力"维度吧</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🎖️ 成长徽章</h3><span class="muted">正向激励</span></div>
+            <div class="badges">
+              <div class="badge" v-for="b in badges" :key="b.name"><div class="badge-ico">{{ b.ico }}</div><div>{{ b.name }}</div><small>{{ b.cond }}</small></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 成长航线 -->
+        <section v-if="page==='route'" class="page">
+          <div class="page-head"><h2>🧭 成长航线</h2><p>阶段节点串联你的记录，直观呈现“走过的路”。</p></div>
+          <div class="card">
+            <div class="timeline">
+              <div class="tl-stage" v-for="(s,si) in stages" :key="s.key">
+                <div class="tl-stage-head" :style="{borderColor:s.color}">
+                  <span class="tl-dot" :style="{background:s.color}">{{ s.icon }}</span>
+                  <b>{{ s.name }}</b><span class="muted">— {{ s.desc }}</span>
+                </div>
+                <div class="tl-nodes">
+                  <div class="tl-node" v-for="m in milestonesByStage(s.key)" :key="m.title">
+                    <span class="tl-node-badge">{{ m.badge }}</span>
+                    <b>{{ m.title }}</b><small>{{ m.date }}</small>
+                    <p>{{ m.note }}</p>
+                  </div>
+                  <div class="tl-empty" v-if="milestonesByStage(s.key).length===0">这一阶段还没有节点，继续前进就会点亮它。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 复学规划 -->
+        <section v-if="page==='plan'" class="page">
+          <div class="page-head"><h2>✅ 复学规划与任务陪伴</h2><p>拆解目标、跟踪进度、降低复学的未知感。</p></div>
+          <div class="card">
+            <div class="card-head"><h3>阶段任务清单</h3>
+              <span class="muted">已完成 {{ doneTasks }}/{{ state.tasks.length }}</span></div>
+            <div class="progress"><div class="progress-bar" :style="{width:progressPct+'%'}"></div></div>
+            <div class="task-list">
+              <label v-for="t in state.tasks" :key="t.id" class="task-item" :class="{done:t.done}">
+                <input type="checkbox" v-model="t.done" @change="persist">
+                <span class="task-title">{{ t.title }}</span>
+                <span class="tag">{{ t.tag }}</span>
+              </label>
+            </div>
+            <div class="add-task">
+              <input v-model="newTask" @keyup.enter="addTask" placeholder="添加新任务，回车确认…">
+              <button class="btn primary sm" @click="addTask">添加</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🌱 轻社交任务 · {{ currentStage.name }}</h3>
+              <span class="muted">按当前阶段推荐 · 完成即得正向反馈</span></div>
+            <div class="light-tasks">
+              <div class="light-task" v-for="t in currentTasks" :key="t.id" :class="{done:state.lightDone.indexOf(t.id)>=0}">
+                <div class="lt-check" @click="toggleLightTask(t)">{{ state.lightDone.indexOf(t.id)>=0 ? '✓' : '' }}</div>
+                <div class="lt-body"><b>{{ t.title }}</b><p>{{ t.desc }}</p><span class="tag soft">{{ t.reward }}</span></div>
+                <button class="link-btn" @click="shareTask(t)">分享到广场 →</button>
+              </div>
+              <div class="peer-empty" v-if="!currentTasks.length">这一阶段先照顾好自己，暂不安排社交任务。</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>📋 复学流程指引</h3><span class="muted">仅供参考，以学校规定为准</span></div>
+            <div class="steps">
+              <div class="step" v-for="g in processGuide" :key="g.step">
+                <span class="step-no">{{ g.step }}</span>
+                <div><b>{{ g.title }}</b><p>{{ g.desc }}</p><small>💡 {{ g.tip }}</small></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 智能辅助 -->
+        <section v-if="page==='ai'" class="page">
+          <div class="page-head"><h2>🤖 智能辅助</h2><p>基于公开流程与科普知识库，提供参考建议，全部附来源。</p></div>
+          <div class="boundary-banner">⚠️ 低风险辅助：回答仅供参考，不构成诊断或专业意见，不替代学校心理中心与医疗机构。专业评估与处置由专业人员承担。</div>
+          <div class="card">
+            <div class="card-head"><h3>问一问</h3><span class="mode-chip">演示模式：规则 + 脱敏知识库</span></div>
+            <div class="qa-input">
+              <input v-model="aiQuery" @keyup.enter="askAI" placeholder="例如：复学申请要准备什么？作息乱了怎么办？">
+              <button class="btn primary" @click="askAI" :disabled="aiLoading">{{ aiLoading?'思考中…':'提问' }}</button>
+            </div>
+            <div class="quick-q">
+              <button v-for="q in quickQuestions" :key="q" class="chip" @click="aiQuery=q; askAI()">{{ q }}</button>
+            </div>
+            <div v-if="aiAnswer" class="ai-result" :class="{gentle:aiAnswer.highRisk}">
+              <div class="ai-label">{{ aiAnswer.type==='gentle'?'💛 温和提示':'📚 参考建议' }}</div>
+              <div class="ai-text">{{ aiAnswer.answer }}</div>
+              <div class="ai-src" v-if="aiAnswer.sources"><b>来源：</b>{{ aiAnswer.sources }}</div>
+              <div class="ai-disclaimer">以上内容仅供参考，请结合自身情况判断；必要时联系辅导员或学校心理中心。</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🕸️ 领域知识图谱导航</h3><span class="muted">资源—流程—方法—转介 关联</span></div>
+            <div ref="kgChart" class="chart kg"></div>
+          </div>
+        </section>
+
+        <!-- 匿名树洞（多用户联网） -->
+        <section v-if="page==='treehole'" class="page">
+          <div class="page-head">
+            <h2>🌳 匿名树洞</h2>
+            <p>把想说的话留在这里。匿名、不被评判，其他同伴会给你一个"我懂"的回应。</p>
+          </div>
+          <div class="net-banner">
+            <span class="net-dot"></span>
+            {{ backendOn ? '联网共享中 · 你看到的都是其他同伴真实留下的内容' : '本地演示模式 · 展示示例内容' }}
+            <span class="muted" v-if="backendOn">（当前 {{ onlineStats.users }} 位同伴在光屿）</span>
+          </div>
+          <div class="boundary-banner soft">🛡️ 请不要在树洞中留下可识别个人身份的信息（姓名、学号、班级等）。内容仅作同伴间情绪支持，不构成专业建议；如遇高风险情况请使用资源导航中的求助渠道。</div>
+          <div class="card">
+            <div class="card-head"><h3>写下此刻</h3><span class="muted">匿名发布</span></div>
+            <div class="chips">
+              <button v-for="t in holeTags" :key="t" class="chip" :class="{on:holeTag===t}" @click="holeTag=t">{{ t }}</button>
+            </div>
+            <textarea v-model="holeText" rows="3" maxlength="500" placeholder="想说什么都可以……这里没有人知道你是谁。"></textarea>
+            <div class="form-actions"><button class="btn primary" @click="submitHole">匿名种下一棵树</button>
+              <span class="ok-hint" v-if="holeHint">{{ holeHint }}</span></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>大家的树洞</h3><span class="muted">共 {{ holes.length }} 条</span></div>
+            <div class="hole-list">
+              <div class="hole-item" v-for="h in holes" :key="h.id">
+                <div class="hole-meta"><span class="tag">{{ h.tag }}</span><span class="muted">匿名 · {{ h.time }}</span></div>
+                <p>{{ h.text }}</p>
+                <button class="link-btn" @click="echoHole(h)">🫂 我懂你 · {{ (h.echoes||[]).length }}</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 同好广场（多用户联网 + 兴趣匹配） -->
+        <section v-if="page==='circle'" class="page">
+          <div class="page-head"><h2>🧩 同好广场</h2><p>从兴趣开始，把"被迫融入"变成"主动选择"。线上熟悉了，再走到线下。</p></div>
+          <div class="net-banner">
+            <span class="net-dot"></span>
+            {{ backendOn ? '联网共享中 · 动态来自各位同伴' : '本地演示模式 · 展示示例动态' }}
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🧭 兴趣匹配 · 找到同好</h3><span class="muted">按共同兴趣与阶段推荐，仅展示脱敏画像</span></div>
+            <div v-if="backendOn && currentUser">
+              <div class="peer-list" v-if="peers.length">
+                <div class="peer-card" v-for="p in peers" :key="p.user">
+                  <div class="peer-top"><b>{{ p.user }}</b><span class="tag">{{ STAGE_MAP[p.stage] ? STAGE_MAP[p.stage].name : p.stage }}</span></div>
+                  <div class="peer-interests"><span class="tag" v-for="i in p.interests" :key="i">{{ i }}</span></div>
+                  <div class="peer-common" v-if="p.common.length">你们都感兴趣：{{ p.common.join('、') }} ✨</div>
+                  <div class="peer-common" v-else>还没有交集，可以先看看大家的动态</div>
+                </div>
+              </div>
+              <div class="peer-empty" v-else>还没有其他同伴。邀请同学注册后，这里会自动推荐同好；你也可以在"我的阶段"里先填好兴趣标签。</div>
+            </div>
+            <div class="peer-empty" v-else>登录并连接服务端后，可查看按兴趣匹配的同好画像（不暴露个人数据）。</div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>发布动态</h3><span class="muted">分享小进步，也给同伴打气</span></div>
+            <div class="chips">
+              <button v-for="k in circleKinds" :key="k" class="chip" :class="{on:circleKind===k}" @click="circleKind=k">{{ k }}</button>
+            </div>
+            <textarea v-model="circleText" rows="3" maxlength="400" placeholder="今天的一件小事、一次尝试、一点感受……"></textarea>
+            <div class="form-actions"><button class="btn primary" @click="submitCircle">发布到广场</button>
+              <span class="ok-hint" v-if="circleHint">{{ circleHint }}</span></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>广场动态</h3>
+              <span class="muted"><select v-model="circleFilter.stage" class="mini-select">
+                <option value="all">全部阶段</option>
+                <option v-for="s in STAGES" :key="s.key" :value="s.key">{{ s.name }}</option>
+              </select></span></div>
+            <div class="circle-list">
+              <div class="circle-item" v-for="c in circles" :key="c.id">
+                <div class="circle-meta">
+                  <b>{{ c.nickname }}</b>
+                  <span class="tag" v-if="STAGE_MAP[c.stage]">{{ STAGE_MAP[c.stage].icon }} {{ STAGE_MAP[c.stage].name }}</span>
+                  <span class="tag soft" v-if="c.kind">{{ c.kind }}</span>
+                  <span class="muted">{{ c.time }}</span>
+                </div>
+                <p>{{ c.text }}</p>
+                <div class="circle-foot">
+                  <span class="tag" v-for="i in c.interests" :key="i">{{ i }}</span>
+                  <button class="link-btn" @click="likeCircle(c)">👍 {{ (c.likes||[]).length }}</button>
+                </div>
+              </div>
+              <div class="peer-empty" v-if="!circles.length">还没有动态，来发第一条吧。</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 同辈互助 -->
+        <section v-if="page==='peers'" class="page">
+          <div class="page-head"><h2>💬 同辈互助 · 经验库</h2><p>匿名分享、相互鼓励；内容先审后发。</p></div>
+          <div class="boundary-banner soft">🛡️ 内容发布前经规则校验 + 人工审核，禁止诊断建议、歧视与诱导性内容。请勿在帖子中透露可识别个人的信息。</div>
+          <div class="card">
+            <div class="card-head"><h3>发布经验 / 匿名提问</h3></div>
+            <input v-model="post.title" class="post-title" placeholder="标题">
+            <div class="chips">
+              <button v-for="t in postTags" :key="t" class="chip" :class="{on:post.tag===t}" @click="post.tag=t">{{ t }}</button>
+            </div>
+            <textarea v-model="post.body" rows="3" placeholder="分享你的经验或提出问题……（发布后进入审核）"></textarea>
+            <div class="form-actions"><button class="btn primary" @click="submitPost">提交审核</button><span class="ok-hint" v-if="postHint">已提交，审核通过后将公开 ✓</span></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>经验帖</h3><span class="muted">已审核内容</span></div>
+            <div class="post-list">
+              <div class="post" v-for="p in allPosts" :key="p.id">
+                <div class="post-meta"><span class="tag">{{ p.tag }}</span><span class="muted">{{ p.author }} · {{ p.time }}</span></div>
+                <h4>{{ p.title }}</h4><p>{{ p.body }}</p>
+                <div class="post-foot"><button class="link-btn" @click="likePost(p)">👍 {{ p.likes }}</button><span class="muted" v-if="p.pending">· 待审核（仅自己可见）</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 资源导航 -->
+        <section v-if="page==='resources'" class="page">
+          <div class="page-head"><h2>🧭 资源导航与风险转介</h2><p>需要时，求助的入口就在这里。是否求助由你自主决定。</p></div>
+          <div class="boundary-banner soft">平台仅做资源入口衔接，不自动上报、不公开身份；专业评估与处置由学校心理中心、医疗机构与热线承担。</div>
+          <div class="resource-grid">
+            <div class="resource-card" v-for="r in resources" :key="r.name" :style="{'--rc':r.color}">
+              <div class="res-tag">{{ r.tag }}</div>
+              <h3>{{ r.name }}</h3><p>{{ r.desc }}</p><div class="res-detail">{{ r.detail }}</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>想说说现在的感受？</h3><span class="muted">我们只做温和提示与资源引导</span></div>
+            <textarea v-model="moodNote" rows="3" placeholder="写下你想说的话……（仅用于本地提示，不会上传或上报）"></textarea>
+            <button class="btn primary" @click="checkNote">看看可以怎么求助</button>
+            <div v-if="noteResult" class="ai-result gentle"><div class="ai-text">{{ noteResult }}</div></div>
+          </div>
+        </section>
+
+        <!-- 时间迷茫（错过黄金期 / 未来方向） -->
+        <section v-if="page==='losttime'" class="page">
+          <div class="page-head"><h2>⏳ 关于时间与未来</h2><p>"是不是错过了大学黄金期""以后怎么办"——这些念头，值得被认真看见。</p></div>
+          <div class="boundary-banner soft">以下内容为心理科普性质的视角整理，不是标准答案，也不构成职业或心理建议。方向不必一次想清，可以慢慢探索。</div>
+          <div class="card">
+            <div class="card-head"><h3>{{ LOST_TIME.title }}</h3><span class="muted">{{ LOST_TIME.src }}</span></div>
+            <div class="lost-grid">
+              <div class="lost-point" v-for="p in LOST_TIME.points" :key="p.title">
+                <div class="lost-ico">{{ p.icon }}</div>
+                <b>{{ p.title }}</b>
+                <p>{{ p.desc }}</p>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🌱 此刻可以试试的小行动</h3><span class="muted">不必一次做完全部</span></div>
+            <ol class="lost-actions">
+              <li v-for="(a,i) in LOST_TIME.actions" :key="i">{{ a }}</li>
+            </ol>
+            <div class="form-actions">
+              <button class="btn primary" @click="go('plan')">去规划我的小目标</button>
+              <button class="btn ghost" @click="go('ai')">问一问智能辅助</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 心理科普 -->
+        <section v-if="page==='articles'" class="page">
+          <div class="page-head"><h2>📚 心理科普</h2><p>经审核的科普内容，标注来源，不替代专业建议。</p></div>
+          <div class="article-grid">
+            <div class="article-card" v-for="a in articles" :key="a.id" @click="openArticle(a)">
+              <div class="art-cat">{{ a.cat }}</div>
+              <h3>{{ a.title }}</h3><p>{{ a.summary }}</p>
+              <div class="art-foot"><span class="muted">{{ a.read }}</span><span class="link-btn">阅读全文 →</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 隐私与数据 -->
+        <section v-if="page==='privacy'" class="page">
+          <div class="page-head"><h2>🔒 隐私与数据</h2><p>隐私优先：最小采集、默认私密、加密存储理念、可导出、可删除。</p></div>
+          <div class="card">
+            <div class="card-head"><h3>你的数据</h3><span class="muted">全部保存在本机浏览器，不上传</span></div>
+            <ul class="privacy-list">
+              <li>✅ 最小化采集：仅记录你主动填写的打卡与日记。</li>
+              <li>✅ 默认私密：所有数据仅本机可见，不向学校或第三方输出可识别画像。</li>
+              <li>✅ 自主导出：可导出个人成长回顾，用于自我梳理或与辅导员 / 家长沟通。</li>
+              <li>✅ 可注销删除：一键清除本机全部数据。</li>
+              <li>✅ 敏感信息单独同意：心理健康信息属敏感个人信息，需单独授权后使用。</li>
+            </ul>
+            <div class="form-actions">
+              <button class="btn ghost" @click="exportData">导出我的数据</button>
+              <button class="btn danger" @click="confirmClear">清除全部数据</button>
+            </div>
+            <div class="ok-hint" v-if="privacyHint">{{ privacyHint }}</div>
+          </div>
+          <div class="card disclaimer">
+            <h3>免责声明</h3>
+            <p>复学光屿是学业与成长辅助工具，仅供成长记录、信息导航与参考提示，不构成医疗或心理咨询意见，不替代专业机构的诊断、咨询与处置。如出现紧急或高风险情况，请及时联系学校心理中心、心理援助热线或拨打 120 / 110。</p>
+          </div>
+        </section>
+
+        <!-- 登录 / 注册弹窗 -->
+        <div class="modal" v-if="authShow" @click.self="authShow=false">
+          <div class="modal-box auth-box">
+            <button class="modal-close" @click="authShow=false">×</button>
+            <h2>{{ authMode==='login' ? '🔑 登录光屿' : '🌱 注册光屿' }}</h2>
+            <p class="auth-lead">登录后可在本机保存你的成长数据；账户与数据仅存本机浏览器，不上传。</p>
+            <div class="auth-tabs">
+              <button :class="{on:authMode==='login'}" @click="authMode='login';authMsg=''">登录</button>
+              <button :class="{on:authMode==='register'}" @click="authMode='register';authMsg=''">注册</button>
+            </div>
+            <div class="auth-field">
+              <label>用户名</label>
+              <input v-model="auth.name" @keyup.enter="authMode==='login'?doLogin():doRegister()" placeholder="至少 2 个字符">
+            </div>
+            <div class="auth-field">
+              <label>口令</label>
+              <input type="password" v-model="auth.pwd" @keyup.enter="authMode==='login'?doLogin():doRegister()" placeholder="至少 4 位">
+            </div>
+            <div class="auth-err" v-if="authMsg">{{ authMsg }}</div>
+            <button class="btn primary auth-submit" @click="authMode==='login'?doLogin():doRegister()">
+              {{ authMode==='login' ? '登录' : '注册并进入' }}
+            </button>
+            <div class="auth-note">本作品为参赛演示原型，账户为本地演示级实现（口令仅做简单散列存本机），非生产级身份认证，不采集邮箱 / 手机号等个人信息。</div>
+          </div>
+        </div>
+
+        <!-- 文章弹窗 -->
+        <div class="modal" v-if="currentArticle" @click.self="currentArticle=null">
+          <div class="modal-box">
+            <button class="modal-close" @click="currentArticle=null">×</button>
+            <div class="art-cat">{{ currentArticle.cat }}</div>
+            <h2>{{ currentArticle.title }}</h2>
+            <p class="art-body">{{ currentArticle.body }}</p>
+            <div class="art-src">来源：{{ currentArticle.src }} · 内容经审核，仅供参考</div>
+          </div>
+        </div>
+
+        <footer class="footer">复学光屿 · 成长辅助与信息导航工具 —— 不诊断 · 不咨询陪伴 · 不公开个人数据</footer>
+      </main>
+    </div>
+  </div>
+
+  <script src="vendor/vue.global.prod.js"></script>
+  <script src="vendor/echarts.min.js"></script>
+  <script src="shared/model.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
